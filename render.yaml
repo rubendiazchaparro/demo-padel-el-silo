@@ -1,0 +1,20 @@
+# Demo pública de la landing del Club de Pádel El Silo (sitio estático gratis en Render).
+# Es una DEMO con datos inventados de un club real: no se indexa en buscadores (cabecera X-Robots-Tag
+# y <meta name="robots"> en index.html). Al pasar a producción, quitar las dos cosas (ver brief.md).
+services:
+  - type: web
+    name: demo-padel-el-silo
+    runtime: static
+    buildCommand: echo "Sitio estático, sin compilación"
+    staticPublishPath: ./web
+    autoDeployTrigger: commit
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /media/*
+        name: Cache-Control
+        value: public, max-age=604800
+      - path: /img/*
+        name: Cache-Control
+        value: public, max-age=604800

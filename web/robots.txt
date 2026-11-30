@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /.hallmark/
+
+Sitemap: https://www.padelelsilo.es/sitemap.xml

@@ -1,0 +1,7 @@
+# Material de trabajo (informes, versiones anteriores, vídeos descartados y capturas): no se publica
+trabajo/
+# Capturas que genera la revisión de Hallmark dentro de la web
+web/.hallmark/
+# Notas internas y fotos originales del cliente: fuera del repositorio público
+brief.md
+fotos/
