@@ -380,6 +380,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .bot__choices { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); border-top: 1px solid var(--color-rule); max-height: 46%; overflow-y: auto; }
 .bot__choices:empty { display: none; }
 .bot__choices--days, .bot__choices--slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bot__choices--pay { display: grid; grid-template-columns: minmax(0, 1fr); }
 .opt { display: grid; gap: var(--space-3xs); min-height: 44px; padding: var(--space-xs) var(--space-md); border: 1px solid var(--color-wa); border-radius: calc(var(--radius-card) * 2); background: transparent; color: var(--color-ink); font: 500 var(--text-md)/1.2 var(--font-body); text-align: left; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
 .opt:hover:not(:disabled) { background: var(--color-wa); color: var(--color-wa-ink); }
 .opt:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

@@ -30,6 +30,13 @@
     { ini: '20:30', fin: '22:00', tarde: true },
   ];
   const PRECIO = { manana: 20, tarde: 24 };
+  // Enlaces de pago de Stripe (Payment Links). Vacíos: el bot solo ofrece pagar en el club.
+  // Al pasar a producción: enlaces del club en modo real y MODO_PRUEBA = false.
+  const PAGO = {
+    manana: 'https://buy.stripe.com/test_28E14oeYAbs63Z01U66wE00', // 20 €, modo prueba
+    tarde: 'https://buy.stripe.com/test_bJe5kEaIk8fU0MO8iu6wE01', // 24 €, modo prueba
+  };
+  const MODO_PRUEBA = true;
   const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -203,11 +210,27 @@
     const precio = r.turno.tarde ? PRECIO.tarde : PRECIO.manana;
     const cada = r.jug ? ` (${euros(precio / r.jug)} cada uno)` : '';
     await say(`<strong>Tu reserva</strong><br>${esc(r.pista.nombre)}<br>${esc(fechaLarga(r.dia))}, de ${r.turno.ini} a ${r.turno.fin}<br>${r.jug ? `${r.jug} jugadores` : 'Jugadores por confirmar'}<br>Precio: ${euros(precio)}${cada}, luz incluida.`);
-    offer([
-      { label: 'Enviar reserva por WhatsApp', state: 'go', onPick: enviar },
+    await pedirPago();
+  };
+
+  // ---------- pago: online (Stripe) o en el club ----------
+  const pedirPago = async () => {
+    const online = PAGO[r.turno.tarde ? 'tarde' : 'manana'];
+    await say(online ? '¿Cómo quieres pagar? Puedes pagar ahora con tarjeta o hacerlo en el club al llegar.' : '¿Cómo quieres pagar? Se paga en el club al llegar.');
+    const opts = [];
+    if (online) opts.push({ label: 'Pagar ahora con tarjeta', sub: 'Pago seguro con Stripe', state: 'go', onPick: pagarOnline });
+    opts.push(
+      { label: 'Pagar en el club en efectivo', onPick: () => enviar('en el club, en efectivo') },
+      { label: 'Pagar en el club con tarjeta', onPick: () => enviar('en el club, con tarjeta') },
       { label: 'Cambiar la hora', onPick: pedirTurno },
       { label: 'Empezar de nuevo', onPick: () => menu() },
-    ]);
+    );
+    offer(opts, 'pay');
+  };
+
+  const textoReserva = (res, pago) => {
+    const d = new Date(res.dia);
+    return `Hola, quiero reservar en El Silo. ${res.pista.nombre}. Día: ${DIAS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}. Hora: ${res.turno.ini} a ${res.turno.fin}. Jugadores: ${res.jug || 'aún no lo sé'}. Pago: ${pago}.`;
   };
 
   const abrirWhatsApp = (texto) => {
@@ -215,21 +238,67 @@
     const w = window.open(url, '_blank');
     if (w) w.opener = null; else location.href = url;
   };
-  const enviar = async () => {
-    const d = new Date(r.dia);
-    const texto = `Hola, quiero reservar en El Silo. ${r.pista.nombre}. Día: ${DIAS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}. Hora: ${r.turno.ini} a ${r.turno.fin}. Jugadores: ${r.jug || 'aún no lo sé'}.`;
+  const enviar = async (pago) => {
     pedidas.add(`${iso(r.dia)}|${r.turno.ini}|${r.pista.id}`);
-    track('booking_bot_submit', { dia: iso(r.dia), hora: r.turno.ini, pista: r.pista.id, jugadores: r.jug });
+    track('booking_bot_submit', { dia: iso(r.dia), hora: r.turno.ini, pista: r.pista.id, jugadores: r.jug, pago });
     track('click_whatsapp', { cta_location: 'bot', cta_type: 'reserva_bot' });
-    abrirWhatsApp(texto);
-    await say('Listo. Te he abierto WhatsApp con la reserva escrita: solo tienes que enviarla y el club te la confirma.');
+    abrirWhatsApp(textoReserva(r, pago));
+    await say('Listo. Te he abierto WhatsApp con la reserva escrita: solo tienes que enviarla y el club te la confirma. Pagas al llegar.');
     offer([{ label: 'Reservar otra pista', onPick: pedirDia }, { label: 'Volver al inicio', onPick: () => menu() }]);
+  };
+
+  // Se guarda la reserva antes de ir a Stripe para recuperarla al volver.
+  const CLAVE = 'elsilo-reserva';
+  const guardar = (res) => { try { localStorage.setItem(CLAVE, JSON.stringify(res)); } catch (e) { /* sin almacenamiento: se pierde el resumen */ } };
+  const recuperar = () => { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { return null; } };
+  const olvidar = () => { try { localStorage.removeItem(CLAVE); } catch (e) { /* nada */ } };
+
+  const pagarOnline = async () => {
+    const franja = r.turno.tarde ? 'tarde' : 'manana';
+    const ref = `ES-${iso(r.dia).replace(/-/g, '')}-${r.turno.ini.replace(':', '')}-${r.pista.id}`;
+    guardar({ dia: r.dia, turno: r.turno, pista: r.pista, jug: r.jug, ref, ts: Date.now() });
+    track('begin_checkout', { value: PRECIO[franja], currency: 'EUR', ref });
+    await say(`Te llevo a la pasarela de pago de Stripe. ${MODO_PRUEBA ? 'Es una demo en modo prueba: paga con la tarjeta 4242 4242 4242 4242, cualquier fecha futura y cualquier CVC. No se cobra nada.' : ''}`);
+    setTimeout(() => { location.href = `${PAGO[franja]}?client_reference_id=${encodeURIComponent(ref)}`; }, reduce ? 300 : 1400);
+  };
+
+  // Al volver de Stripe (?pago=ok o ?pago=cancelado) se retoma la conversación.
+  const volverDePago = async () => {
+    const q = new URLSearchParams(location.search);
+    const estado = q.get('pago');
+    if (!estado) return;
+    const res = recuperar();
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (!res || !res.turno) return;
+    open(fab, true);
+    if (estado === 'ok') {
+      olvidar();
+      const sesion = q.get('session_id') || res.ref;
+      Object.assign(r, res);
+      pedidas.add(`${iso(res.dia)}|${res.turno.ini}|${res.pista.id}`);
+      track('purchase', { value: PRECIO[res.turno.tarde ? 'tarde' : 'manana'], currency: 'EUR', transaction_id: sesion });
+      await say(`<strong>Pago recibido${MODO_PRUEBA ? ' (modo prueba)' : ''}</strong><br>${esc(res.pista.nombre)}<br>${esc(fechaLarga(res.dia))}, de ${res.turno.ini} a ${res.turno.fin}<br>Referencia: ${esc(res.ref)}`);
+      await say('Último paso: envía la confirmación por WhatsApp para que el club te guarde la pista.');
+      offer([
+        { label: 'Enviar confirmación por WhatsApp', state: 'go', onPick: async () => {
+          track('click_whatsapp', { cta_location: 'bot', cta_type: 'reserva_pagada' });
+          abrirWhatsApp(textoReserva(res, `pagado online con tarjeta (referencia ${res.ref})`));
+          await say('Hecho. El club tiene tu reserva y el pago. ¡Nos vemos en la pista!');
+          offer([{ label: 'Reservar otra pista', onPick: pedirDia }, { label: 'Volver al inicio', onPick: () => menu() }]);
+        } },
+      ]);
+    } else {
+      Object.assign(r, res);
+      await say('El pago no se ha completado y no se te ha cobrado nada. ¿Lo intentamos otra vez o prefieres pagar en el club?');
+      await pedirPago();
+    }
   };
 
   // ---------- abrir y cerrar ----------
   let started = false, opener = null;
-  const open = (from) => {
+  const open = (from, quiet) => {
     opener = from || fab;
+    if (quiet) started = true;
     panel.hidden = false;
     document.documentElement.classList.add('bot-open');
     fab.setAttribute('aria-expanded', 'true');
@@ -261,4 +330,6 @@
       open(a);
     });
   });
+
+  volverDePago();
 })();
