@@ -269,7 +269,20 @@
     if (!estado) return;
     const res = recuperar();
     history.replaceState(null, '', location.pathname + location.hash);
-    if (!res || !res.turno) return;
+    if (!res || !res.turno) {
+      // Pago hecho desde otro navegador o sin almacenamiento: se confirma con la referencia de Stripe.
+      if (estado !== 'ok') return;
+      const ref = q.get('session_id') || 'sin referencia';
+      open(fab, true);
+      await say(`<strong>Pago recibido${MODO_PRUEBA ? ' (modo prueba)' : ''}</strong><br>Referencia de pago: ${esc(ref.slice(0, 24))}`);
+      await say('Envía la confirmación por WhatsApp con el día y la hora que reservaste para que el club te guarde la pista.');
+      offer([{ label: 'Enviar confirmación por WhatsApp', state: 'go', onPick: async () => {
+        abrirWhatsApp(`Hola, he pagado online una reserva en El Silo. Referencia de pago: ${ref}. Día y hora: `);
+        await say('Hecho. El club la comprueba y te confirma la pista.');
+        offer([{ label: 'Volver al inicio', onPick: () => menu() }]);
+      } }]);
+      return;
+    }
     open(fab, true);
     if (estado === 'ok') {
       olvidar();
