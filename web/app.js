@@ -120,7 +120,7 @@
     const cta = $('[data-court-cta]');
     const links = {
       cub: { href: cta.href, text: 'Pedir pista cubierta', type: 'cubierta' },
-      ext: { href: 'https://wa.me/34957784583?text=Hola%2C%20quiero%20reservar%20una%20pista%20exterior%20en%20El%20Silo.%20D%C3%ADa%3A%20%C2%B7%20Hora%3A%20', text: 'Pedir pista exterior', type: 'exterior' },
+      ext: { href: 'https://wa.me/34665066202?text=Hola%2C%20quiero%20reservar%20una%20pista%20exterior%20en%20El%20Silo.%20D%C3%ADa%3A%20%C2%B7%20Hora%3A%20', text: 'Pedir pista exterior', type: 'exterior' },
     };
     const select = (tab, focus) => {
       tabs.forEach((t) => {

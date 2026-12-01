@@ -10,7 +10,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const log = $('[data-bot-log]', panel);
   const choices = $('[data-bot-choices]', panel);
-  const WA = 'https://wa.me/34957784583';
+  const WA = 'https://wa.me/34665066202';
   const track = (event, params) => (window.dataLayer = window.dataLayer || []).push({ event, ...params });
 
   // ---------- calendario ----------
